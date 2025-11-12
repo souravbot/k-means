@@ -1,0 +1,234 @@
+<!--
+KMeans 2D - Explainable implementation (no libraries)
+Filename: kmeans_2d_explainable.html
+
+Features:
+- Pure HTML/CSS/JS single-file app (no external libraries)
+- Users can add points by clicking canvas, paste CSV, or add random points
+- KMeans implemented from scratch (assignment + update steps)
+- Option to show iterative steps for explainability
+- Elbow method to suggest number of clusters (SSE vs K)
+- Exports cluster assignments as CSV
+- Simple UI controls and explanations
+
+Usage: open this file in any modern browser. It is a static file (no backend required).
+-->
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>KMeans 2D</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div class="app">
+      <div class="canvas-card">
+        <div
+          style="
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+          "
+        >
+          <h1>KMeans 2D - BY SOURAV</h1>
+          <div class="muted">
+            Click on the canvas to add points. Drag to draw many points.
+          </div>
+        </div>
+        <canvas id="plot" width="640" height="480"></canvas>
+        <div
+          style="display: flex; gap: 8px; margin-top: 8px; align-items: center"
+        >
+          <button id="clear" class="btn small">Clear points</button>
+          <button id="random" class="small">Add 100 random</button>
+          <button id="run" class="btn small">Run KMeans</button>
+          <label
+            class="small"
+            style="display: flex; align-items: center; gap: 6px"
+            ><input type="checkbox" id="showSteps" /> Show iterations</label
+          >
+          <label
+            class="small"
+            style="display: flex; align-items: center; gap: 6px"
+            ><input type="checkbox" id="shuffleInit" checked /> Random
+            init</label
+          >
+        </div>
+      </div>
+
+      <div class="panel">
+        <div>
+          <label
+            >Points input (CSV: x,y per line). Paste or drop text here:</label
+          >
+          <textarea id="csvInput" placeholder="e.g. 120,80\n45,200"></textarea>
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              margin-top: 8px;
+            "
+          >
+            <div>
+              <button id="loadCSV" class="small">Load points from CSV</button>
+              <button id="exportCSV" class="small">
+                Export assignments CSV
+              </button>
+            </div>
+            <div style="width: 160px">
+              <label>k (clusters): <span id="kval">3</span></label>
+              <input type="range" id="kRange" min="1" max="10" value="3" />
+            </div>
+          </div>
+
+          <label>Max iterations:</label>
+          <input
+            type="number"
+            id="maxIter"
+            value="50"
+            min="1"
+            style="width: 80px"
+          />
+
+          <label style="margin-top: 8px"
+            >Elbow method (compute SSE for k=1..Kmax):</label
+          >
+          <div style="display: flex; gap: 8px; align-items: center">
+            <input
+              type="number"
+              id="elbowMaxK"
+              value="8"
+              min="1"
+              style="width: 70px"
+            />
+            <button id="computeElbow" class="small">Compute Elbow</button>
+          </div>
+          <div id="elbowResult" class="muted" style="margin-top: 6px">
+            SSE values will appear here.
+          </div>
+          <canvas
+            id="elbowCanvas"
+            width="350"
+            height="200"
+            style="
+              border: 1px solid rgba(255, 255, 255, 0.1);
+              margin-top: 10px;
+              display: none;
+            "
+          ></canvas>
+
+          <label style="margin-top: 8px">Explainable info:</label>
+          <div class="muted">
+            The app shows assignment and centroid update steps. Use "Show
+            iterations" to animate the algorithm so you can see how points
+            change cluster and how centroids move.
+          </div>
+
+          <div class="log" id="log"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="instructions">
+      <h2>How to Use the K-Means Clustering App</h2>
+      <p>
+        This interactive app demonstrates the K-Means algorithm in 2D. Follow
+        these steps to explore clustering:
+      </p>
+
+      <h3>1. Add Data Points</h3>
+      <ul>
+        <li>
+          <strong>Click on the canvas:</strong> Add individual points by
+          clicking anywhere on the plot area.
+        </li>
+        <li>
+          <strong>Drag to draw:</strong> Hold and drag your mouse to add
+          multiple points quickly.
+        </li>
+        <li>
+          <strong>Add random points:</strong> Click "Add 100 random" to generate
+          random data points.
+        </li>
+        <li>
+          <strong>Import from CSV:</strong> Paste CSV data (format: x,y per
+          line) into the text area and click "Load points from CSV".
+        </li>
+      </ul>
+
+      <h3>2. Set Parameters</h3>
+      <ul>
+        <li>
+          <strong>Number of clusters (k):</strong> Use the slider to choose how
+          many clusters you want (1-10).
+        </li>
+        <li>
+          <strong>Max iterations:</strong> Set the maximum number of algorithm
+          iterations (default: 50).
+        </li>
+        <li>
+          <strong>Random initialization:</strong> Check "Random init" to start
+          centroids randomly (recommended).
+        </li>
+      </ul>
+
+      <h3>3. Run the Algorithm</h3>
+      <ul>
+        <li>
+          <strong>Run K-Means:</strong> Click "Run KMeans" to cluster your
+          points.
+        </li>
+        <li>
+          <strong>Show iterations:</strong> Check "Show iterations" to see
+          step-by-step animation of the algorithm.
+        </li>
+        <li>
+          <strong>Elbow method:</strong> Click "Compute Elbow" to find the
+          optimal number of clusters by plotting SSE vs. k.
+        </li>
+      </ul>
+
+      <h3>4. Analyze Results</h3>
+      <ul>
+        <li>
+          <strong>Visual output:</strong> Points are colored by cluster,
+          centroids are shown as larger dots.
+        </li>
+        <li>
+          <strong>Export data:</strong> Click "Export assignments CSV" to
+          download cluster assignments.
+        </li>
+        <li>
+          <strong>Log:</strong> Watch the log area for algorithm progress and
+          explanations.
+        </li>
+      </ul>
+
+      <h3>Learning Tips</h3>
+      <p>
+        - Try different values of k to see how it affects clustering.<br />
+        - Use "Show iterations" to understand how centroids move and points
+        reassign.<br />
+        - The Elbow method helps choose k by finding where adding more clusters
+        doesn't improve fit much.<br />
+        - Experiment with different data distributions to see algorithm
+        strengths and limitations.
+      </p>
+
+      <h3>Technical Details</h3>
+      <p>
+        This app implements K-Means from scratch without external libraries. The
+        algorithm:<br />
+        1. Initializes k centroids (randomly or from data).<br />
+        2. Assigns each point to the nearest centroid.<br />
+        3. Updates centroids as the mean of assigned points.<br />
+        4. Repeats until convergence or max iterations.
+      </p>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
